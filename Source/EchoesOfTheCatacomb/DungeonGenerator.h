@@ -143,6 +143,11 @@ public:
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dungeon|Settings")
   bool bSpawnAsIndividualActors;
 
+  /** When enabled (default), procedural stone ceiling and roof are spawned.
+   * Uncheck in Details to generate an open-top maze for top-down layout screenshots. */
+  UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dungeon|Settings")
+  bool bSpawnCeiling;
+
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dungeon|Settings",
             meta = (ClampMin = "0.1", ClampMax = "1.0"))
   float MazeDensity;

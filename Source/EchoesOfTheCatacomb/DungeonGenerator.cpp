@@ -132,6 +132,7 @@ ADungeonGenerator::ADungeonGenerator() {
   Seed = 821797;
   bRandomizeSeed = false;
   bSpawnAsIndividualActors = false;
+  bSpawnCeiling = true;
   MazeDensity = 0.85f;
   CorridorWidth = 1;
   WallHeight = 450.0f;
@@ -1454,17 +1455,19 @@ void ADungeonGenerator::BuildGeometryInstances() {
   }
 
   // 2. Continuous Stone Ceiling & Roof (-1..GridSize)
-  for (int32 X = -1; X <= GridSize; ++X) {
-    for (int32 Y = -1; Y <= GridSize; ++Y) {
-      FVector TilePos((X + 1) * FTile, (Y + 1) * FTile, WallHeight);
-      if (CeilingInstances) {
-        CeilingInstances->AddInstance(FTransform(FRotator::ZeroRotator, TilePos,
-                                                 FVector(1.02f, 1.02f, 1.0f)));
-      }
-      if (RoofInstances) {
-        RoofInstances->AddInstance(FTransform(
-            FRotator::ZeroRotator, TilePos + FVector(0.0f, 0.0f, 5.0f),
-            FVector(1.02f, 1.02f, 1.0f)));
+  if (bSpawnCeiling) {
+    for (int32 X = -1; X <= GridSize; ++X) {
+      for (int32 Y = -1; Y <= GridSize; ++Y) {
+        FVector TilePos((X + 1) * FTile, (Y + 1) * FTile, WallHeight);
+        if (CeilingInstances) {
+          CeilingInstances->AddInstance(FTransform(FRotator::ZeroRotator, TilePos,
+                                                   FVector(1.02f, 1.02f, 1.0f)));
+        }
+        if (RoofInstances) {
+          RoofInstances->AddInstance(FTransform(
+              FRotator::ZeroRotator, TilePos + FVector(0.0f, 0.0f, 5.0f),
+              FVector(1.02f, 1.02f, 1.0f)));
+        }
       }
     }
   }

@@ -42,9 +42,27 @@ ACompanionGuide::ACompanionGuide()
 		SphereMesh->SetStaticMesh(SphereAsset.Object);
 	}
 
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BaseMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	if (BaseMaterial.Succeeded())
+	// Dynamic Glowing / Ethereal Gem Material for mystical floating wisp appearance
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMaterial(
+		TEXT("/Game/CombatSystem/Materials/GlowingMAT.GlowingMAT"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GemMaterial(
+		TEXT("/Game/_GAME/Assets/AncientTreasures/Materials/Instances/MI_Gems_01a.MI_Gems_01a"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BaseMaterial(
+		TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+
+	if (GlowMaterial.Succeeded())
 	{
+		CompanionMaterial = GlowMaterial.Object;
+		SphereMesh->SetMaterial(0, GlowMaterial.Object);
+	}
+	else if (GemMaterial.Succeeded())
+	{
+		CompanionMaterial = GemMaterial.Object;
+		SphereMesh->SetMaterial(0, GemMaterial.Object);
+	}
+	else if (BaseMaterial.Succeeded())
+	{
+		CompanionMaterial = BaseMaterial.Object;
 		SphereMesh->SetMaterial(0, BaseMaterial.Object);
 	}
 
@@ -65,18 +83,17 @@ void ACompanionGuide::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Create dynamic material instance for glow color shifts
+	// Create dynamic material instance for glow color shifts and live reactive emissions
 	if (SphereMesh)
 	{
-		UMaterialInterface* CurrentMaterial = SphereMesh->GetMaterial(0);
+		UMaterialInterface* CurrentMaterial = CompanionMaterial ? CompanionMaterial.Get() : SphereMesh->GetMaterial(0);
 		if (CurrentMaterial)
 		{
 			DynamicMaterial = UMaterialInstanceDynamic::Create(CurrentMaterial, this);
 			if (DynamicMaterial)
 			{
-				DynamicMaterial->SetVectorParameterValue(FName(TEXT("Color")), DefaultLightColor);
-				DynamicMaterial->SetVectorParameterValue(FName(TEXT("BaseColor")), DefaultLightColor);
 				SphereMesh->SetMaterial(0, DynamicMaterial);
+				UpdateMaterialColor(DefaultLightColor);
 			}
 		}
 	}
@@ -157,6 +174,10 @@ void ACompanionGuide::Tick(float DeltaTime)
 				CompanionLight->SetIntensity(FMath::Lerp(3500.0f, 8000.0f, EaseOutAlpha));
 				CompanionLight->SetAttenuationRadius(FMath::Lerp(400.0f, 1000.0f, EaseOutAlpha));
 			}
+			if (DynamicMaterial)
+			{
+				DynamicMaterial->SetScalarParameterValue(FName(TEXT("Emissive Color Multi")), FMath::Lerp(EmissiveBrightness, EmissiveBrightness * 2.5f, EaseOutAlpha));
+			}
 		}
 		else if (SoundWaveAnimTimer < (Phase1Dur + Phase2Dur + Phase3Dur))
 		{
@@ -172,6 +193,10 @@ void ACompanionGuide::Tick(float DeltaTime)
 			{
 				CompanionLight->SetIntensity(FMath::Lerp(8000.0f, 2000.0f, Alpha));
 				CompanionLight->SetAttenuationRadius(FMath::Lerp(1000.0f, 550.0f, Alpha));
+			}
+			if (DynamicMaterial)
+			{
+				DynamicMaterial->SetScalarParameterValue(FName(TEXT("Emissive Color Multi")), FMath::Lerp(EmissiveBrightness * 2.5f, EmissiveBrightness, Alpha));
 			}
 		}
 		else
@@ -902,6 +927,27 @@ void ACompanionGuide::SetCompanionState(ECompanionState NewState)
 	CompanionState = NewState;
 }
 
+void ACompanionGuide::UpdateMaterialColor(const FLinearColor& NewColor)
+{
+	if (DynamicMaterial)
+	{
+		// Common color and albedo parameter names (GlowingMAT, BasicShape, etc.)
+		DynamicMaterial->SetVectorParameterValue(FName(TEXT("Color")), NewColor);
+		DynamicMaterial->SetVectorParameterValue(FName(TEXT("BaseColor")), NewColor);
+		DynamicMaterial->SetVectorParameterValue(FName(TEXT("Base Color")), NewColor);
+		DynamicMaterial->SetVectorParameterValue(FName(TEXT("Albedo Color Tint")), NewColor);
+
+		// Ethereal Fresnel and Emissive parameters for glowing crystal / wisp rendering
+		DynamicMaterial->SetVectorParameterValue(FName(TEXT("Fresnel Color")), NewColor * (FresnelBrightness * 0.75f));
+		DynamicMaterial->SetVectorParameterValue(FName(TEXT("EmissiveColor")), NewColor * EmissiveBrightness);
+		DynamicMaterial->SetVectorParameterValue(FName(TEXT("Emissive")), NewColor * EmissiveBrightness);
+		DynamicMaterial->SetScalarParameterValue(FName(TEXT("Inner Fresnel Brightness")), FresnelBrightness);
+		DynamicMaterial->SetScalarParameterValue(FName(TEXT("Emissive Color Multi")), EmissiveBrightness);
+		DynamicMaterial->SetScalarParameterValue(FName(TEXT("Fresnel Power")), 1.6f);
+		DynamicMaterial->SetScalarParameterValue(FName(TEXT("Power")), 2.0f);
+	}
+}
+
 void ACompanionGuide::SetTemporaryLightColor(FLinearColor NewColor, float Duration)
 {
 	TemporaryColorTimer = Duration;
@@ -909,11 +955,7 @@ void ACompanionGuide::SetTemporaryLightColor(FLinearColor NewColor, float Durati
 	{
 		CompanionLight->SetLightColor(NewColor);
 	}
-	if (DynamicMaterial)
-	{
-		DynamicMaterial->SetVectorParameterValue(FName(TEXT("Color")), NewColor);
-		DynamicMaterial->SetVectorParameterValue(FName(TEXT("BaseColor")), NewColor);
-	}
+	UpdateMaterialColor(NewColor);
 	OnColorChanged.Broadcast(NewColor, Duration);
 }
 
@@ -924,11 +966,7 @@ void ACompanionGuide::ResetLightToDefault()
 	{
 		CompanionLight->SetLightColor(DefaultLightColor);
 	}
-	if (DynamicMaterial)
-	{
-		DynamicMaterial->SetVectorParameterValue(FName(TEXT("Color")), DefaultLightColor);
-		DynamicMaterial->SetVectorParameterValue(FName(TEXT("BaseColor")), DefaultLightColor);
-	}
+	UpdateMaterialColor(DefaultLightColor);
 }
 
 AActor* ACompanionGuide::FindClosestHostile(float SearchRadius) const

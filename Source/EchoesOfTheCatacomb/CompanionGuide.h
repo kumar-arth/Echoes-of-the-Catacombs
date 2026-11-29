@@ -78,6 +78,26 @@ public:
 	TObjectPtr<UCompanionVoiceComponent> VoiceComponent;
 
 	// -------------------------------------------------------------------------
+	// Appearance & Visuals
+	// -------------------------------------------------------------------------
+
+	/** Base material to apply to the companion orb (defaults to glowing ethereal orb / crystal) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Companion|Appearance")
+	TObjectPtr<UMaterialInterface> CompanionMaterial;
+
+	/** Emissive glow brightness multiplier for dynamic companion material */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Companion|Appearance", meta = (ClampMin = "0.5", ClampMax = "25.0"))
+	float EmissiveBrightness = 4.0f;
+
+	/** Fresnel edge brightness for ethereal rim lighting */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Companion|Appearance", meta = (ClampMin = "0.5", ClampMax = "15.0"))
+	float FresnelBrightness = 3.0f;
+
+	/** Updates dynamic material color and glow parameters */
+	UFUNCTION(BlueprintCallable, Category = "Companion|Appearance")
+	void UpdateMaterialColor(const FLinearColor& NewColor);
+
+	// -------------------------------------------------------------------------
 	// State & Target Configuration
 	// -------------------------------------------------------------------------
 
